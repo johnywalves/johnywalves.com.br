@@ -1,7 +1,10 @@
 const postQuery = `{
     posts: allMarkdownRemark(
             sort: { frontmatter: { date: DESC } }
-            filter: {frontmatter: {published: {ne: false}}}
+            filter: {
+                fields: {lang: {eq: "pt"}}
+                frontmatter: {published: {ne: false}}
+            }
         ) {
         edges {
             node {

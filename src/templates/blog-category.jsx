@@ -6,6 +6,7 @@ import Blueprint from "components/Blueprint"
 import Seo from "components/seo"
 import ArticleItem from "components/ArticleItem"
 import NavigationPage from "components/NavigationPage"
+import useLocalizedPost from "utils/useLocalizedPost"
 
 import ListsPages, { ArticleCategoryNavigator } from "components/ListsPages"
 
@@ -22,7 +23,10 @@ const BlogCategory = ({
     category,
   },
 }) => {
-  const postList = data.allMarkdownRemark.edges
+  const { localize, localizeCategory } = useLocalizedPost()
+  const postList = data.allMarkdownRemark.edges.map(({ node }) => ({
+    node: localize(node),
+  }))
   const isFirst = currentPage === 1
   const isLast = currentPage === numPages
   const titlePage = `Artigos sobre ${category}`
@@ -41,7 +45,7 @@ const BlogCategory = ({
     >
       <ListsPages Navigator={ArticleNavigator}>
         <h1>
-          {Strings.blog.category}: <strong>{category}</strong>
+          {Strings.blog.category}: <strong>{localizeCategory(category)}</strong>
         </h1>
         {postList.map(
           ({
@@ -91,6 +95,7 @@ export const query = graphql`
     allMarkdownRemark(
       sort: { frontmatter: { date: DESC } }
       filter: {
+        fields: { lang: { eq: "pt" } }
         frontmatter: { published: { ne: false }, category: { eq: $category } }
       }
       limit: $limit
@@ -120,6 +125,7 @@ export const query = graphql`
           fields {
             slug
           }
+          ...PostTranslation
         }
       }
     }

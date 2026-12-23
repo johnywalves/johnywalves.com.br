@@ -3,6 +3,7 @@ import { Parallax } from "react-scroll-parallax"
 import { useStaticQuery, graphql } from "gatsby"
 
 import Strings from "components/strings"
+import useLocalizedPost from "utils/useLocalizedPost"
 import { CardArticle, CardList } from "components/Cards"
 
 import Arrow from "assets/vectors/Arrow"
@@ -22,14 +23,16 @@ import {
 } from "./styled"
 
 const SectionArticles = () => {
+  const { localize } = useLocalizedPost()
   const {
-    lastestPosts: { edges: lastestEdges },
-    highlightPosts: { edges: highlightEdges },
+    lastestPosts: { edges: lastestRaw },
+    highlightPosts: { edges: highlightRaw },
   } = useStaticQuery(graphql`
     query {
       lastestPosts: allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
         filter: {
+          fields: { lang: { eq: "pt" } }
           frontmatter: {
             published: { ne: false }
             highlight: { ne: true }
@@ -60,12 +63,14 @@ const SectionArticles = () => {
             fields {
               slug
             }
+            ...PostTranslation
           }
         }
       }
       highlightPosts: allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
         filter: {
+          fields: { lang: { eq: "pt" } }
           frontmatter: {
             published: { ne: false }
             highlight: { eq: true }
@@ -95,11 +100,17 @@ const SectionArticles = () => {
             fields {
               slug
             }
+            ...PostTranslation
           }
         }
       }
     }
   `)
+
+  const lastestEdges = lastestRaw.map(({ node }) => ({ node: localize(node) }))
+  const highlightEdges = highlightRaw.map(({ node }) => ({
+    node: localize(node),
+  }))
 
   const HighlightLine = () => {
     if (highlightEdges.length === 0) {

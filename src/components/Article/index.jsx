@@ -6,6 +6,8 @@ import Recommended from "components/Recommended"
 import Seo from "components/seo"
 import Share from "components/Share"
 import MainContent from "components/MainContent"
+import Strings from "components/strings"
+import useLocalizedPost from "utils/useLocalizedPost"
 
 import {
   ArticleWrapper,
@@ -22,7 +24,13 @@ import {
 } from "./styled"
 
 const Article = ({ data, pageContext }) => {
-  const post = data.markdownRemark
+  const { localize, language } = useLocalizedPost()
+  const original = data.markdownRemark
+  const post = {
+    ...localize(original),
+    html:
+      language === "en" && original.en?.html ? original.en.html : original.html,
+  }
   const { slug, recommendedLast, recommendedCategory } = pageContext
   const uriImage = `/ogimages/${slug.split("/").join("")}.jpg`
 
@@ -52,7 +60,9 @@ const Article = ({ data, pageContext }) => {
             >
               <span>{post.frontmatter.date}</span>
               <span>●</span>
-              <span>{post.timeToRead} min de leitura</span>
+              <span>
+                {post.timeToRead} {Strings.blog.readTime}
+              </span>
             </PostDate>
             <PostTitle itemProp="headline">{post.frontmatter.title}</PostTitle>
             <meta itemProp="name" content={post.frontmatter.title} />
@@ -72,7 +82,9 @@ const Article = ({ data, pageContext }) => {
 
         <MainContent>
           <PostLabels>
-            <Link to={`/category/${post.frontmatter.category.toLowerCase()}/`}>
+            <Link
+              to={`/category/${original.frontmatter.category.toLowerCase()}/`}
+            >
               <PostCategory>{post.frontmatter.category}</PostCategory>
             </Link>
             {post.frontmatter.tags.map((tag) => (

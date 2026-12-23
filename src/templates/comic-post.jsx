@@ -56,7 +56,7 @@ const ComicPost = ({ data, pageContext: { number, slug } }) => {
 
 export const query = graphql`
   query ComicNew($slug: String!) {
-    markdownRemark(fields: { slug: { eq: $slug } }) {
+    markdownRemark(fields: { slug: { eq: $slug }, lang: { eq: "pt" } }) {
       frontmatter {
         date(locale: "pt_br", formatString: "DD [de] MMMM [de] YYYY")
         title

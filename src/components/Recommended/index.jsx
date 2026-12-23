@@ -1,5 +1,6 @@
 import React from "react"
 
+import Strings from "components/strings"
 import RecommendedItem from "components/RecommendedItem"
 
 import {
@@ -15,7 +16,7 @@ const Recommended = ({ recommendedLast, recommendedCategory }) => {
 
   return (
     <RecommendedWrapper>
-      <RecommendedTitle>Algumas recomendações</RecommendedTitle>
+      <RecommendedTitle>{Strings.blog.recommendations}</RecommendedTitle>
       <RecommendedLinks>
         {recommendedLast && <RecommendedItem recommended={recommendedLast} />}
         {recommendedCategory && (

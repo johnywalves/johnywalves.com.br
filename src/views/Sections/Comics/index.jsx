@@ -20,6 +20,7 @@ const SectionComics = () => {
       allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
         filter: {
+          fields: { lang: { eq: "pt" } }
           frontmatter: { published: { ne: false }, category: { eq: "Comic" } }
         }
         limit: 1

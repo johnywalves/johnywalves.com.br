@@ -43,6 +43,8 @@ export type LangFile = {
     category: string
     categories: string
     highlights: string
+    readTime: string
+    recommendations: string
     all: string
     viewAll: string
     feed: string

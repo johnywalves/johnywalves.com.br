@@ -3,6 +3,7 @@ import { useStaticQuery, graphql } from "gatsby"
 import { Link } from "gatsby"
 
 import Strings from "components/strings"
+import useLocalizedPost from "utils/useLocalizedPost"
 
 import { Rss } from "assets/icons"
 
@@ -15,6 +16,7 @@ import {
 } from "./styled"
 
 const ArticleCategoryNavigator = ({ categories }) => {
+  const { localizeCategory } = useLocalizedPost()
   const { serious, laugh } = useStaticQuery(graphql`
     query {
       serious: file(relativePath: { eq: "profile_serious.png" }) {
@@ -62,7 +64,7 @@ const ArticleCategoryNavigator = ({ categories }) => {
               to={`/category/${category.toLowerCase()}/`}
               activeClassName="active"
             >
-              <p>{category}</p>
+              <p>{localizeCategory(category)}</p>
             </Link>
           </li>
         ))}

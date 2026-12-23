@@ -29,6 +29,7 @@ const UtilsPage = () => {
       allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
         filter: {
+          fields: { lang: { eq: "pt" } }
           frontmatter: { published: { ne: false }, cheatsheet: { eq: true } }
         }
       ) {
@@ -54,6 +55,7 @@ const UtilsPage = () => {
             fields {
               slug
             }
+            ...PostTranslation
           }
         }
       }

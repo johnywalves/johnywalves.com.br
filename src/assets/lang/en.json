@@ -58,6 +58,8 @@
     "category": "Category",
     "categories": "Categories",
     "highlights": "Highlights",
+    "readTime": "min read",
+    "recommendations": "Some recommendations",
     "all": "All articles",
     "viewAll": "View all articles",
     "feed": "https://johnywalves.com.br/feed-posts.xml"

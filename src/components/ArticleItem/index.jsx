@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes from "prop-types"
 
+import Strings from "components/strings"
 import Badge from "components/Badge"
 
 import {
@@ -49,7 +50,7 @@ const ArticleItem = ({
       )}
       <ArticleItemInfo>
         <ArticleItemDate>
-          {date} <span>●</span> {timeToRead} min de leitura
+          {date} <span>●</span> {timeToRead} {Strings.blog.readTime}
         </ArticleItemDate>
         <ArticleItemTitle>
           {category && <ArticleItemCategory>{category}</ArticleItemCategory>}

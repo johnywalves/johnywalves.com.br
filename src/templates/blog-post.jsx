@@ -14,7 +14,7 @@ export const query = graphql`
         siteUrl
       }
     }
-    markdownRemark(fields: { slug: { eq: $slug } }) {
+    markdownRemark(fields: { slug: { eq: $slug }, lang: { eq: "pt" } }) {
       frontmatter {
         date(locale: "pt_br", formatString: "DD [de] MMMM [de] YYYY")
         created: date
@@ -37,6 +37,10 @@ export const query = graphql`
       html
       timeToRead
       excerpt(format: PLAIN)
+      ...PostTranslation
+      en {
+        html
+      }
     }
   }
 `

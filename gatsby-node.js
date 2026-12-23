@@ -11,11 +11,18 @@ exports.onCreateNode = ({ node, getNode, actions }) => {
   // Ensures we are processing only markdown files
   if (node.internal.type === "MarkdownRemark") {
     // Use `createFilePath` to turn markdown files in our `data/faqs` directory into `/faqs/slug`
+    const fileNode = getNode(node.parent)
+    // Traduções ficam em posts/en e compartilham o slug do artigo original
+    const lang =
+      fileNode?.relativeDirectory?.split("/")[0] === "en" ? "en" : "pt"
+
     const slug = createFilePath({
       node,
       getNode,
       basePath: "pages",
-    })
+    }).replace(/^\/en\//, "/")
+
+    createNodeField({ node, name: "lang", value: lang })
 
     // Creates new query'able field with name of 'slug'
     createNodeField({
@@ -29,6 +36,37 @@ exports.onCreateNode = ({ node, getNode, actions }) => {
   }
 }
 
+// Liga cada artigo à tradução em inglês (posts/en) que compartilha o mesmo slug
+/**
+ * @type {import('gatsby').GatsbyNode['createResolvers']}
+ */
+exports.createResolvers = ({ createResolvers }) => {
+  createResolvers({
+    MarkdownRemark: {
+      en: {
+        type: "MarkdownRemark",
+        resolve: (source, _args, context) => {
+          if (source.fields?.lang !== "pt") {
+            return null
+          }
+
+          return context.nodeModel.findOne({
+            type: "MarkdownRemark",
+            query: {
+              filter: {
+                fields: {
+                  slug: { eq: source.fields.slug },
+                  lang: { eq: "en" },
+                },
+              },
+            },
+          })
+        },
+      },
+    },
+  })
+}
+
 /**
  * @type {import('gatsby').GatsbyNode['createPages']}
  */
@@ -39,7 +77,10 @@ exports.createPages = ({ graphql, actions }) => {
     query {
       AllPosts: allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
-        filter: { frontmatter: { category: { ne: "Comic" } } }
+        filter: {
+          fields: { lang: { eq: "pt" } }
+          frontmatter: { category: { ne: "Comic" } }
+        }
       ) {
         edges {
           node {
@@ -64,12 +105,21 @@ exports.createPages = ({ graphql, actions }) => {
             fields {
               slug
             }
+            en {
+              timeToRead
+              frontmatter {
+                date(locale: "en", formatString: "MMMM DD, YYYY")
+                title
+                description
+              }
+            }
           }
         }
       }
       AllComics: allMarkdownRemark(
         sort: { frontmatter: { date: DESC } }
         filter: {
+          fields: { lang: { eq: "pt" } }
           frontmatter: { published: { ne: false }, category: { eq: "Comic" } }
         }
       ) {
