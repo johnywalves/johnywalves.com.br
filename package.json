@@ -10,6 +10,7 @@
     "decap-cms-app": "3.20.0",
     "dotenv": "16.4.5",
     "gatsby": "5.16.2",
+    "gatsby-adapter-netlify": "1.4.1",
     "gatsby-plugin-algolia-search": "0.5.7",
     "gatsby-plugin-decap-cms": "4.0.4",
     "gatsby-plugin-feed": "5.16.0",
