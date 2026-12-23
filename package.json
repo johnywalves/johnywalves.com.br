@@ -67,7 +67,8 @@
     "msgpackr": "1.11.9",
     "lodash": "4.18.1",
     "nth-check": "2.1.1",
-    "serialize-javascript": "6.0.2"
+    "serialize-javascript": "6.0.2",
+    "sanitize-html": "2.17.0"
   },
   "engines": {
     "node": ">=18.19.0"
