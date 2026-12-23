@@ -2,6 +2,9 @@
   command = "npx gatsby clean && npm run build"
   publish = "public"
 
+  [build.environment]
+    NODE_VERSION = "22.12.0"
+
 # A apresentação mostra os slides em iframes da própria página (prévia do controle)
 [[headers]]
   for = "/determinismo"

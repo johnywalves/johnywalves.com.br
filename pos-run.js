@@ -1,4 +1,3 @@
-const puppeteer = require("puppeteer")
 const express = require("express")
 const fs = require("node:fs")
 const http = require("node:http")
@@ -96,7 +95,8 @@ async function navigateOpenGraphic() {
   server.listen(0)
   const servingUrl = `http://0.0.0.0:${server.address().port}`
 
-  // Crawling
+  // Crawling (puppeteer é ESM, usa import dinâmico)
+  const { default: puppeteer } = await import("puppeteer")
   const browser = await puppeteer.launch({ headless: true })
   const page = await browser.newPage()
 
