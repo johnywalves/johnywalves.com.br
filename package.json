@@ -7,9 +7,9 @@
   "dependencies": {
     "algoliasearch": "4.23.3",
     "babel-plugin-styled-components": "2.1.4",
-    "decap-cms-app": "3.6.4",
+    "decap-cms-app": "3.20.0",
     "dotenv": "16.4.5",
-    "gatsby": "5.16.1",
+    "gatsby": "5.16.2",
     "gatsby-plugin-algolia-search": "0.5.7",
     "gatsby-plugin-decap-cms": "4.0.4",
     "gatsby-plugin-feed": "5.16.0",
@@ -42,10 +42,10 @@
     "styled-media-query": "2.1.2"
   },
   "devDependencies": {
-    "express": "4.19.2",
+    "express": "4.22.3",
     "gatsby-plugin-root-import": "2.0.9",
     "prettier": "3.8.1",
-    "puppeteer": "22.11.2"
+    "puppeteer": "26.3.0"
   },
   "keywords": [
     "gatsby",
@@ -64,7 +64,10 @@
     "clean": "gatsby clean"
   },
   "overrides": {
-    "msgpackr": "1.11.9"
+    "msgpackr": "1.11.9",
+    "lodash": "4.18.1",
+    "nth-check": "2.1.1",
+    "serialize-javascript": "6.0.2"
   },
   "engines": {
     "node": ">=18.19.0"
