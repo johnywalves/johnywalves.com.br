@@ -63,6 +63,12 @@ export const Description = styled.p`
   font-size: 1.25rem;
   text-align: justify;
 
+  br {
+    display: block;
+    content: "";
+    margin-bottom: var(--16px);
+  }
+
   ${media.lessThan("medium")`
     font-size: 1rem;
   `}
