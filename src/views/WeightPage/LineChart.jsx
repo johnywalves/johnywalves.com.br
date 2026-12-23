@@ -1,11 +1,22 @@
-import React from "react"
+import React, { useMemo } from "react"
 import PropTypes from "prop-types"
+import {
+  CartesianGrid,
+  Line,
+  LineChart as Chart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
 
-import { formatDate } from "./utils"
+import { formatDate, formatDateFull } from "./utils"
 
-const WIDTH = 640
 const HEIGHT = 260
-const PAD = { top: 16, right: 16, bottom: 28, left: 44 }
+
+const evenly = (min, max, count) =>
+  Array.from({ length: count }, (_, i) => min + ((max - min) * i) / (count - 1))
 
 const LineChart = ({
   points,
@@ -16,105 +27,143 @@ const LineChart = ({
   formatY,
   label,
 }) => {
-  const all = [...points, ...(ideal || []), ...(average || [])]
-  const xs = all.map((p) => p.x)
-  const ys = [...all.map((p) => p.y), target]
+  const { rows, minX, maxX, minY, maxY } = useMemo(() => {
+    const averageByTime = new Map((average || []).map((p) => [p.x, p.y]))
+    const hasIdeal = ideal && ideal.length > 1
 
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...xs)
-  const rawMinY = Math.min(...ys)
-  const rawMaxY = Math.max(...ys)
-  const margin = (rawMaxY - rawMinY) * 0.08 || 1
-  const minY = rawMinY - margin
-  const maxY = rawMaxY + margin
+    const idealAt = (time) => {
+      const [from, to] = ideal
+      const ratio = to.x === from.x ? 0 : (time - from.x) / (to.x - from.x)
+      return from.y + (to.y - from.y) * Math.min(1, Math.max(0, ratio))
+    }
 
-  const innerW = WIDTH - PAD.left - PAD.right
-  const innerH = HEIGHT - PAD.top - PAD.bottom
+    const times = new Set(points.map((p) => p.x))
+    if (hasIdeal) ideal.forEach((p) => times.add(p.x))
 
-  const sx = (x) =>
-    PAD.left +
-    (maxX === minX ? innerW / 2 : ((x - minX) / (maxX - minX)) * innerW)
-  const sy = (y) => PAD.top + (1 - (y - minY) / (maxY - minY)) * innerH
+    const pointByTime = new Map(points.map((p) => [p.x, p.y]))
 
-  const path = (list) =>
-    list.map((p, i) => `${i ? "L" : "M"}${sx(p.x)},${sy(p.y)}`).join(" ")
+    const list = [...times]
+      .sort((a, b) => a - b)
+      .map((x) => ({
+        x,
+        value: pointByTime.has(x) ? pointByTime.get(x) : null,
+        average: averageByTime.has(x) ? averageByTime.get(x) : null,
+        ideal: hasIdeal ? idealAt(x) : null,
+      }))
 
-  const yTicks = Array.from(
-    { length: 5 },
-    (_, i) => minY + ((maxY - minY) * i) / 4
-  )
-  const xTicks = Array.from(
-    { length: 4 },
-    (_, i) => minX + ((maxX - minX) * i) / 3
-  )
+    const ys = [
+      target,
+      ...points.map((p) => p.y),
+      ...(hasIdeal ? ideal.map((p) => p.y) : []),
+    ]
+    const rawMin = Math.min(...ys)
+    const rawMax = Math.max(...ys)
+    const margin = (rawMax - rawMin) * 0.08 || 1
+
+    return {
+      rows: list,
+      minX: list[0].x,
+      maxX: list[list.length - 1].x,
+      minY: rawMin - margin,
+      maxY: rawMax + margin,
+    }
+  }, [points, average, ideal, target])
+
+  const xTicks = evenly(minX, maxX, 4)
+  const yTicks = evenly(minY, maxY, 5)
 
   return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      role="img"
-      aria-label={label}
-      preserveAspectRatio="xMidYMid meet"
-    >
-      {yTicks.map((tick) => (
-        <g key={tick}>
-          <line
-            x1={PAD.left}
-            x2={WIDTH - PAD.right}
-            y1={sy(tick)}
-            y2={sy(tick)}
-            className="grid"
+    <div className="chart" role="img" aria-label={label}>
+      <ResponsiveContainer width="100%" height={HEIGHT}>
+        <Chart data={rows} margin={{ top: 16, right: 16, bottom: 0, left: 0 }}>
+          <CartesianGrid
+            stroke="var(--texts)"
+            strokeOpacity={0.12}
+            vertical={false}
           />
-          <text x={PAD.left - 6} y={sy(tick) + 4} textAnchor="end">
-            {formatY(tick)}
-          </text>
-        </g>
-      ))}
-
-      {xTicks.map((tick) => (
-        <text key={tick} x={sx(tick)} y={HEIGHT - 8} textAnchor="middle">
-          {formatDate(tick)}
-        </text>
-      ))}
-
-      <line
-        x1={PAD.left}
-        x2={WIDTH - PAD.right}
-        y1={sy(target)}
-        y2={sy(target)}
-        className="target"
-      />
-      <text
-        x={WIDTH - PAD.right}
-        y={sy(target) - 5}
-        textAnchor="end"
-        className="target-label"
-      >
-        meta {formatY(target)}
-      </text>
-
-      {ideal && ideal.length > 1 && (
-        <path d={path(ideal)} className="ideal" fill="none" />
-      )}
-
-      {average && average.length > 1 && (
-        <path
-          d={path(average)}
-          stroke={color}
-          className="average"
-          fill="none"
-        />
-      )}
-
-      {points.length > 1 && (
-        <path d={path(points)} stroke={color} className="line" fill="none" />
-      )}
-
-      {points.map((p) => (
-        <circle key={p.x} cx={sx(p.x)} cy={sy(p.y)} r="3.5" fill={color}>
-          <title>{`${formatDate(p.x)}: ${formatY(p.y)}`}</title>
-        </circle>
-      ))}
-    </svg>
+          <XAxis
+            dataKey="x"
+            type="number"
+            scale="time"
+            domain={[minX, maxX]}
+            ticks={xTicks}
+            tickFormatter={formatDate}
+            tick={{ fill: "var(--texts)", fontSize: 11 }}
+            stroke="var(--texts)"
+            strokeOpacity={0.3}
+          />
+          <YAxis
+            type="number"
+            domain={[minY, maxY]}
+            ticks={yTicks}
+            tickFormatter={formatY}
+            tick={{ fill: "var(--texts)", fontSize: 11 }}
+            stroke="var(--texts)"
+            strokeOpacity={0.3}
+            width={48}
+          />
+          <Tooltip
+            labelFormatter={formatDateFull}
+            formatter={(value, name) => [formatY(value), name]}
+            contentStyle={{
+              background: "var(--background)",
+              border: "1px solid var(--highlight)",
+              borderRadius: 8,
+              color: "var(--texts)",
+            }}
+            labelStyle={{ color: "var(--texts)" }}
+            itemStyle={{ color: "var(--texts)" }}
+          />
+          <ReferenceLine
+            y={target}
+            stroke="var(--third)"
+            strokeWidth={1.5}
+            strokeDasharray="4 4"
+            label={{
+              value: `meta ${formatY(target)}`,
+              position: "insideTopRight",
+              fill: "var(--third)",
+              fontSize: 11,
+            }}
+          />
+          {ideal && ideal.length > 1 && (
+            <Line
+              name="Ideal"
+              dataKey="ideal"
+              stroke="var(--secondary)"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+            />
+          )}
+          {average && average.length > 1 && (
+            <Line
+              name="Média 7 dias"
+              dataKey="average"
+              stroke={color}
+              strokeWidth={1.5}
+              strokeOpacity={0.5}
+              strokeDasharray="2 3"
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          )}
+          <Line
+            name="Registro"
+            dataKey="value"
+            stroke={color}
+            strokeWidth={2.5}
+            dot={{ r: 3.5, fill: color, stroke: color }}
+            activeDot={{ r: 5 }}
+            connectNulls
+            isAnimationActive={false}
+          />
+        </Chart>
+      </ResponsiveContainer>
+    </div>
   )
 }
 

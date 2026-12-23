@@ -39,6 +39,11 @@ export const Countdown = styled.div`
   display: flex;
   gap: 1.5rem;
 
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--highlight);
+  color: var(--white);
+
   div {
     display: flex;
     flex-direction: column;
@@ -47,12 +52,12 @@ export const Countdown = styled.div`
 
   strong {
     font-size: 1.75rem;
-    color: var(--highlight);
+    color: var(--white);
   }
 
   small {
     font-size: 0.75rem;
-    opacity: 0.7;
+    opacity: 0.85;
   }
 `
 
@@ -71,43 +76,14 @@ export const Panel = styled.article`
   border: 1px solid var(--highlight-semi);
   border-radius: 0.5rem;
   background: var(--background-semi);
+  background: color-mix(in srgb, var(--highlight) 10%, var(--background));
 
-  svg {
+  .chart {
     width: 100%;
-    height: auto;
-    font-size: 11px;
-    fill: var(--texts);
   }
 
-  svg .grid {
-    stroke: var(--texts);
-    stroke-opacity: 0.12;
-  }
-
-  svg .line {
-    stroke-width: 2.5;
-  }
-
-  svg .average {
-    stroke-width: 1.5;
-    stroke-opacity: 0.5;
-    stroke-dasharray: 2 3;
-  }
-
-  svg .ideal {
-    stroke: var(--secondary);
-    stroke-width: 1.5;
-    stroke-dasharray: 6 4;
-  }
-
-  svg .target {
-    stroke: var(--third);
-    stroke-width: 1.5;
-    stroke-dasharray: 4 4;
-  }
-
-  svg .target-label {
-    fill: var(--third);
+  .recharts-tooltip-wrapper {
+    outline: none;
   }
 
   .legend {
@@ -120,6 +96,11 @@ export const Panel = styled.article`
 `
 
 export const GoalCard = styled(Panel)`
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--highlight) 24%, var(--background)),
+    color-mix(in srgb, var(--highlight) 8%, var(--background))
+  );
   h3 {
     font-size: 0.9rem;
     text-transform: uppercase;
@@ -173,6 +154,10 @@ export const Table = styled.div`
     width: 100%;
     border-collapse: collapse;
     font-size: 0.9rem;
+  }
+
+  th {
+    background: color-mix(in srgb, var(--highlight) 22%, transparent);
   }
 
   th,
