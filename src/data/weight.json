@@ -1,0 +1,11 @@
+{
+  "deadline": "2027-08-19",
+  "goals": {
+    "weight": { "start": 128, "target": 100 },
+    "biceps": { "start": 42, "target": 45 },
+    "run10k": { "start": 55, "target": 50 }
+  },
+  "entries": [
+    { "date": "2026-12-23", "weight": 128, "biceps": 42, "run10k": 55 }
+  ]
+}
