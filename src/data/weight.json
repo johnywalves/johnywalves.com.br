@@ -6,6 +6,9 @@
     "run10k": { "start": 55, "target": 50 }
   },
   "entries": [
-    { "date": "2026-12-23", "weight": 128, "biceps": 42, "run10k": 55 }
+    { "date": "2026-12-23", "weight": 128, "biceps": 42, "run10k": 55 },
+    { "date": "2026-12-25", "weight": 128 },
+    { "date": "2026-12-26", "weight": 130.1 },
+    { "date": "2026-12-27", "weight": 129.3 }
   ]
 }
