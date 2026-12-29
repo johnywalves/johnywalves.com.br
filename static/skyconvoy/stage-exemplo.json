@@ -1,0 +1,30 @@
+{
+  "waves": [
+    {
+      "spawns": [
+        {
+          "at": 4,
+          "type": "engineers"
+        },
+        {
+          "at": 16,
+          "type": "truck"
+        }
+      ],
+      "supps": [
+        {
+          "at": 15,
+          "kind": "cerco"
+        }
+      ]
+    },
+    {
+      "spawns": [],
+      "supps": []
+    },
+    {
+      "spawns": [],
+      "supps": []
+    }
+  ]
+}

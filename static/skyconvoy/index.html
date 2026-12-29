@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vitorian Wars: Sky Convoy — POC da mecânica de resgate</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1712; color: #f3e9d6; font-family: system-ui, sans-serif; }
+      /* o canvas ocupa a janela inteira; o campo de jogo 16:9 fica centralizado e o resto é área morta (só cenário) */
+      #stage { position: fixed; inset: 0; }
+      canvas { width: 100%; height: 100%; display: block; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20, 14, 8, 0.7); overflow: auto; }
+      #overlay[hidden] { display: none; }
+      .card { background: #f6ecd6; color: #2b2118; padding: 20px 28px; border-radius: 6px; max-width: 560px; font-size: 14px; }
+      .card h2 { margin: 0 0 4px; }
+      .card h3 { margin: 12px 0 4px; font-size: 14px; }
+      .card table { width: 100%; border-collapse: collapse; }
+      .card td { border-bottom: 1px solid #d9c9a6; padding: 3px 6px; }
+      .card td:last-child { text-align: right; font-weight: 600; }
+      .card ul { margin: 0; padding-left: 18px; }
+      .grade b { font-size: 28px; }
+      button { margin-top: 12px; padding: 6px 12px; font: inherit; cursor: pointer; }
+      #help { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 12px; text-align: center; max-width: min(1000px, 96vw); padding: 4px 10px; border-radius: 4px; background: rgba(20, 14, 8, 0.72); opacity: 0.9; pointer-events: none; }
+      @media (pointer: coarse) { #help { display: none; } }
+      kbd { background: #3a2f25; border-radius: 3px; padding: 0 5px; }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="game"></canvas>
+      <div id="overlay" hidden></div>
+    </div>
+    <div id="help">
+      <kbd>WASD</kbd>/<kbd>setas</kbd> mover · <kbd>Espaço</kbd> atirar · <kbd>Q</kbd> Ordem · <kbd>E</kbd>/<kbd>F</kbd> Oficina: equipar/devolver · <kbd>H</kbd> hitboxes · <kbd>P</kbd> pausar · <kbd>R</kbd> reiniciar ·
+      Fique <b>dentro da zona</b> até a barra encher; quebre os <b>anéis</b> (atire nos <b>cabos</b> amarelos para atrasar) antes que fechem.
+      <span id="seed"></span>
+    </div>
+    <script src="ecs.js"></script>
+    <script src="sim.js"></script>
+    <script src="bot.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>
