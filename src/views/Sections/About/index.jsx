@@ -41,7 +41,14 @@ const SectionAbout = () => {
         <AboutMe>
           <Header title={ui.labels.about} light left />
           <Line />
-          <Description dangerouslySetInnerHTML={{ __html: seo.description }} />
+          <Description>
+            {seo.description.split(/<br\s*\/?>/i).map((paragraph, idx) => (
+              <p
+                key={idx}
+                dangerouslySetInnerHTML={{ __html: paragraph }}
+              />
+            ))}
+          </Description>
         </AboutMe>
 
         <Languages>

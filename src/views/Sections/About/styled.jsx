@@ -59,14 +59,12 @@ export const Line = styled.div`
 `}
 `
 
-export const Description = styled.p`
+export const Description = styled.div`
   font-size: 1.25rem;
   text-align: justify;
 
-  br {
-    display: block;
-    content: "";
-    margin-bottom: var(--16px);
+  p + p {
+    margin-top: var(--16px);
   }
 
   ${media.lessThan("medium")`
