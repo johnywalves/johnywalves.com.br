@@ -63,7 +63,7 @@
       if (m > 0.25) { inp.ax = dx / m; inp.ay = dy / m; }
       // desvio: bala inimiga próxima e vindo na direção do biplano
       const threats = Sim.list(g, ["bullet", "pos", "vel"]).map((o) => ({ x: o.pos.x, y: o.pos.y, vx: o.vel.vx, vy: o.vel.vy }))
-        .concat(Sim.list(g, ["diver", "pos"]).filter((o) => o.diver.state === "dive" || o.diver.locked).map((o) => ({ x: o.pos.x, y: o.pos.y, vx: o.diver.dx * 10, vy: o.diver.dy * 10 })));
+        .concat(Sim.list(g, ["diver", "pos"]).filter((o) => o.diver.state === "dive" || o.diver.locked).map((o) => ({ x: o.pos.x, y: o.pos.y, vx: o.diver.dx * Sim.CFG.diverSpeed, vy: o.diver.dy * Sim.CFG.diverSpeed })));
       for (const b of threats) {
         const rx = p.x - b.x, ry = p.y - b.y, d = Math.hypot(rx, ry);
         if (d < 3.6 && rx * b.vx + ry * b.vy > 0 && Math.abs(rx * (b.vy / (Math.hypot(b.vx, b.vy) || 1)) - ry * (b.vx / (Math.hypot(b.vx, b.vy) || 1))) < 1.3) {

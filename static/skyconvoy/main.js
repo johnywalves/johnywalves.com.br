@@ -6,6 +6,11 @@
   const cv = document.getElementById("game");
   let ctx = cv.getContext("2d"); // `let`: os sprites em cache desenham trocando temporariamente o contexto
   const mainCtx = ctx;
+  // Escala de texto: no celular o campo 1280x720 é reduzido a ~0,5x, então os rótulos desenhados no mundo ganham tamanho
+  // (TXT > 1 só enquanto o mundo é desenhado). O HUD usa transformação própria (HUD_K) e o toque desenha em pixels de tela.
+  let TXT = 1;
+  { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, "font");
+    if (d && d.set) Object.defineProperty(mainCtx, "font", { get() { return d.get.call(this); }, set(v) { d.set.call(this, TXT === 1 ? v : String(v).replace(/(\d+(?:\.\d+)?)px/, (m, n) => (n * TXT).toFixed(1) + "px")); } }); }
   // O campo de jogo tem tamanho lógico fixo (FW x FH, 16:9). O canvas ocupa a janela inteira; o que sobra
   // fora do campo é ÁREA MORTA: só cenário animado (céu, nuvens, paisagem, chão), escurecido e sem nenhum
   // elemento de jogo (unidades, inimigos, balas, zonas, HUD), para ficar claro que ali não é jogável.
@@ -94,8 +99,8 @@
       fire: { x: w - 2.1 * R, y: h - 2.1 * R, r: 1.15 * R },
       order: { x: w - 4.3 * R, y: h - 1.5 * R, r: 0.72 * R },
       pause: { x: w - 1.1 * R, y: 1.1 * R, r: 0.5 * R },
-      equip: { x: w / 2 - 2.6 * R, y: h - 1.35 * R, w: 2.4 * R, h: 1.1 * R },
-      giveBack: { x: w / 2 + 0.2 * R, y: h - 1.35 * R, w: 2.4 * R, h: 1.1 * R },
+      equip: { x: w / 2 - 3.2 * R, y: h - 1.75 * R, w: 3.0 * R, h: 1.4 * R },
+      giveBack: { x: w / 2 + 0.2 * R, y: h - 1.75 * R, w: 3.0 * R, h: 1.4 * R },
     };
   }
   const inCircle = (p, c) => Math.hypot(p.x - c.x, p.y - c.y) <= c.r * 1.15;
@@ -154,16 +159,42 @@
     if (game.workshop && game.workshop.wait <= 0) {
       const btn = (r, fill, label) => {
         ctx.fillStyle = fill; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = "rgba(255,235,200,.9)"; ctx.lineWidth = 3; ctx.strokeRect(r.x, r.y, r.w, r.h);
-        ctx.fillStyle = "#fff"; ctx.font = `bold ${R * 0.36}px system-ui`; ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
+        ctx.fillStyle = "#fff"; ctx.font = `bold ${R * 0.46}px system-ui`; ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
       };
       btn(L.equip, "rgba(43,106,58,.92)", "EQUIPAR"); btn(L.giveBack, "rgba(165,57,31,.92)", "DEVOLVER");
     }
     if (cv.height > cv.width * 1.05) { // retrato: o campo é largo
       ctx.fillStyle = "rgba(20,14,8,.78)"; ctx.fillRect(0, 0, cv.width, R * 1.4);
-      ctx.fillStyle = "#ffe08a"; ctx.font = `bold ${R * 0.42}px system-ui`; ctx.fillText("Gire o aparelho para jogar na horizontal", cv.width / 2, R * 0.7);
+      ctx.fillStyle = "#ffe08a"; ctx.font = `bold ${R * 0.42}px system-ui`; ctx.fillText("Gire o aparelho (paisagem) · ⛶ para tela cheia", cv.width / 2, R * 0.7);
     }
     ctx.restore();
   }
+
+  // ---------- tela cheia + paisagem (celular) ----------
+  // O campo é 16:9, então o jogo roda na horizontal: o botão entra em tela cheia e tenta travar a orientação em paisagem.
+  // iPhone (Safari) não tem a Fullscreen API em páginas: lá o botão avisa para usar "Adicionar à Tela de Início".
+  const fsBtn = document.getElementById("fs");
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  async function toggleFullscreen() {
+    const de = document.documentElement;
+    try {
+      if (fsEl()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+        return;
+      }
+      const req = de.requestFullscreen || de.webkitRequestFullscreen;
+      if (!req) { toasts.push({ text: "Tela cheia indisponível aqui: use Compartilhar › Adicionar à Tela de Início", t: 5 }); return; }
+      await req.call(de);
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock("landscape").catch(() => {});
+    } catch (_) {}
+  }
+  if (fsBtn) {
+    fsBtn.addEventListener("click", toggleFullscreen);
+    const sync = () => { fsBtn.textContent = fsEl() ? "✕" : "⛶"; fsBtn.setAttribute("aria-label", fsEl() ? "Sair da tela cheia" : "Tela cheia"); setTimeout(resize, 100); };
+    document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
+  }
+  addEventListener("orientationchange", () => setTimeout(resize, 150));
 
   function readInput() {
     if (bot && !keys.KeyM) { // piloto automático; escolhas da Oficina continuam manuais
@@ -182,7 +213,7 @@
     reunited: (e) => `${e.unit.def.label} reunido`,
     lost: (e) => `${e.unit.def.label} perdido`,
     layerLost: (e) => `Dirigível derrubado (${e.why})`,
-    ringClosed: (e) => e.text,
+    ringClosed: (e) => e.text + (e.phiLoss > 0 ? ` · comboio −${Math.round(e.phiLoss / (game.totalW || 1) * 100)}%` : ""),
     supBroken: () => "Anel quebrado",
     cableCut: () => "Cabos cortados: anel atrasado",
     armorHit: (e) => e.armor > 0 ? `Resistência do avião −1 (restam ${e.armor})` : "Avião no limite: o próximo golpe derruba uma escolta",
@@ -194,6 +225,7 @@
   function handleEvents() {
     for (const e of game.events) {
       if (e.type === "joined") addExtra(e.unit);
+      if (e.type === "suppRetarget") { toasts.push({ text: "Emboscada arma novo anel em outro dirigível", t: 3.5 }); beep(300, 0.2, "sawtooth", 0.05); }
       if (e.type === "order") orderFx = { x: e.x, y: e.y, r: e.r, t: 0.4 };
       if (e.type === "lost") {
         const u = e.unit;
@@ -274,7 +306,7 @@
     { kind: "hill", sp: 0.30, base: 13.9, h: 1.5, col: "#6d8a58", w: 9, ph: 0.9, r: 1 },
     { kind: "field", sp: 0.5, base: 14.0, h: 1.2, col: "#8a9a48", w: 5, ph: 2.2, r: 1 },
   ];
-  const LAND_SOFT = [16, 10, 5, 0, 0]; // px de halo por camada (longe = mais desfocado)
+  const LAND_SOFT = [20, 15, 10, 6, 3]; // px de halo por camada: a mais próxima já tem desfoque leve e cresce com a profundidade
   function drawLand(t, scroll) {
     const dist = t * scroll, hMax = px(Sim.GROUND_Y);
     const layer = (L, li, soft) => {
@@ -726,17 +758,68 @@
     ctx.globalAlpha = 1;
   }
 
+  // Ícones das unidades de resgate: cada tipo tem silhueta própria (dá para distinguir sem ler o rótulo).
+  // Cor de base = recurso que a unidade repõe ([P] pessoal azul, [S] suprimentos marrom, os dois roxo).
+  const UNIT_SHAPE = {
+    engineers: (c) => { // carrinho com três engenheiros de capacete
+      const w = px(1.3), h = px(0.38);
+      ctx.fillStyle = c.dark; ctx.fillRect(-w / 2, 0, w, h); ctx.strokeRect(-w / 2, 0, w, h);
+      for (let i = -1; i <= 1; i++) {
+        const x = i * px(0.38);
+        ctx.fillStyle = c.base; ctx.fillRect(x - px(0.1), -px(0.34), px(0.2), px(0.36)); ctx.strokeRect(x - px(0.1), -px(0.34), px(0.2), px(0.36));
+        ctx.fillStyle = "#ffd34a"; ctx.beginPath(); ctx.arc(x, -px(0.44), px(0.14), Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f0c9a0"; ctx.beginPath(); ctx.arc(x, -px(0.42), px(0.09), 0, Math.PI); ctx.fill();
+      }
+      wheel(-px(0.4), h, px(0.12)); wheel(px(0.4), h, px(0.12));
+    },
+    truck: (c) => { // caçamba + cabine + rodas
+      const bw = px(1.05), ch = px(0.7);
+      ctx.fillStyle = c.base; ctx.fillRect(-px(0.85), -ch / 2, bw, ch); ctx.strokeRect(-px(0.85), -ch / 2, bw, ch);
+      ctx.fillStyle = c.dark; ctx.fillRect(-px(0.7), -px(0.18), px(0.75), px(0.12)); // faixa de carga
+      ctx.fillStyle = c.dark; ctx.beginPath(); ctx.moveTo(px(0.25), -px(0.3)); ctx.lineTo(px(0.62), -px(0.3)); ctx.lineTo(px(0.82), px(0.02)); ctx.lineTo(px(0.82), px(0.35)); ctx.lineTo(px(0.25), px(0.35)); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#bfe6f2"; ctx.beginPath(); ctx.moveTo(px(0.38), -px(0.2)); ctx.lineTo(px(0.58), -px(0.2)); ctx.lineTo(px(0.7), px(0.0)); ctx.lineTo(px(0.38), px(0.0)); ctx.closePath(); ctx.fill();
+      wheel(-px(0.5), px(0.35), px(0.15)); wheel(px(0.5), px(0.35), px(0.15));
+    },
+    train: (c) => { // locomotiva + dois vagões de carga
+      const wag = (x0) => { ctx.fillStyle = c.base; ctx.fillRect(x0, -px(0.32), px(1.0), px(0.62)); ctx.strokeRect(x0, -px(0.32), px(1.0), px(0.62)); ctx.fillStyle = c.dark; for (let i = 0; i < 3; i++) ctx.fillRect(x0 + px(0.1 + i * 0.3), -px(0.22), px(0.2), px(0.42)); wheel(x0 + px(0.22), px(0.3), px(0.11)); wheel(x0 + px(0.78), px(0.3), px(0.11)); };
+      wag(-px(2.0)); wag(-px(0.95));
+      ctx.fillStyle = "#3a3a42"; ctx.fillRect(px(0.15), -px(0.2), px(1.0), px(0.5)); ctx.strokeRect(px(0.15), -px(0.2), px(1.0), px(0.5)); // caldeira
+      ctx.fillRect(px(0.15), -px(0.46), px(0.38), px(0.26)); ctx.strokeRect(px(0.15), -px(0.46), px(0.38), px(0.26)); // cabine
+      ctx.fillStyle = "#222"; ctx.fillRect(px(0.82), -px(0.42), px(0.16), px(0.24)); ctx.strokeRect(px(0.82), -px(0.42), px(0.16), px(0.24)); // chaminé
+      ctx.fillStyle = "#ffd34a"; ctx.beginPath(); ctx.arc(px(1.15), px(0.05), px(0.07), 0, 7); ctx.fill(); // farol
+      wheel(px(0.4), px(0.3), px(0.13)); wheel(px(0.85), px(0.3), px(0.13));
+    },
+    repair: (c) => { // avião pequeno de reparo: biplano claro com asas azuis e cruz vermelha na fuselagem
+      biplane({ x: 0, y: 0, body: "#ece6d4", wing: c.base, mark: "#f3f6fa", stripe: "#d9452f", cowl: "#b8bcc4", helmet: "#d9452f", s: 0.78 });
+      ctx.fillStyle = "#d9452f"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+      ctx.fillRect(-px(0.1), -px(0.12), px(0.2), px(0.06)); ctx.fillRect(-px(0.04), -px(0.19), px(0.08), px(0.2));
+    },
+    transport: (c, t) => { // avião de transporte grande: fuselagem, asa, cauda, janelas e hélice
+      ctx.fillStyle = c.base; ctx.beginPath(); ctx.ellipse(0, 0, px(1.35), px(0.34), 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.dark; ctx.beginPath(); ctx.moveTo(-px(0.3), px(0.05)); ctx.lineTo(px(0.35), px(0.05)); ctx.lineTo(px(0.05), px(0.62)); ctx.lineTo(-px(0.25), px(0.62)); ctx.closePath(); ctx.fill(); ctx.stroke(); // asa
+      ctx.beginPath(); ctx.moveTo(-px(1.1), -px(0.08)); ctx.lineTo(-px(1.45), -px(0.52)); ctx.lineTo(-px(1.2), -px(0.52)); ctx.lineTo(-px(0.8), -px(0.2)); ctx.closePath(); ctx.fill(); ctx.stroke(); // cauda
+      ctx.fillStyle = "#bfe6f2"; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-px(0.6) + i * px(0.32), -px(0.06), px(0.07), 0, 7); ctx.fill(); }
+      ctx.fillStyle = "#bfe6f2"; ctx.beginPath(); ctx.ellipse(px(1.0), -px(0.06), px(0.18), px(0.11), 0, 0, 7); ctx.fill(); ctx.stroke(); // cabine do piloto
+      const sp = Math.sin(t * 30) * px(0.32); ctx.beginPath(); ctx.moveTo(px(1.38), -sp); ctx.lineTo(px(1.38), sp); ctx.lineWidth = 3.5; ctx.stroke();
+    },
+  };
+  function wheel(x, y, r) { ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#aaa"; ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, 7); ctx.fill(); }
   function drawUnitIcon(u, alpha, scale) {
+    const res = u.def.res, base = res === "P" ? "#3b6ea5" : res === "S" ? "#b0762c" : "#7a5aa8", dark = res === "P" ? "#244a75" : res === "S" ? "#70461a" : "#4a3470";
+    const t = performance.now() / 1000;
     ctx.save(); ctx.translate(px(u.x), px(u.y)); ctx.globalAlpha = alpha; const sc = (u.lane === 1 ? 1.2 : 1) * (scale || 1); ctx.scale(sc, sc);
-    ctx.fillStyle = u.def.res === "P" ? "#3b6ea5" : u.def.res === "S" ? "#a9742c" : "#6a5aa0";
-    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 2.5;
-    const shape = { engineers: [0.7, 0.45], truck: [1.0, 0.5], train: [2.6, 0.5], repair: [0.8, 0.4], transport: [1.7, 0.6] }[u.type];
-    ctx.beginPath();
-    if (u.def.ground) ctx.rect(-px(shape[0] / 2), -px(shape[1] / 2), px(shape[0]), px(shape[1]));
-    else ctx.ellipse(0, 0, px(shape[0] / 2), px(shape[1] / 2), 0, 0, 7);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "bold 13px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(u.def.res === "PS" ? "P+S" : u.def.res, 0, 1);
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 2.5; ctx.lineJoin = "round";
+    // vira para o lado em que anda (entra pela direita = anda para a esquerda; reunida = segue o sinal de vx)
+    if (Math.abs(u.vx) > 0.05) u.face = Math.sign(u.vx); else if (!u.face) u.face = u.def.entry === "left" ? 1 : -1;
+    ctx.save(); if (u.face < 0) ctx.scale(-1, 1);
+    (UNIT_SHAPE[u.type] || UNIT_SHAPE.truck)({ base, dark }, t);
+    ctx.restore();
+    // selo do recurso (P / S / P+S) no canto superior direito
+    const bx = px(u.def.ground ? 0.55 : 0.6), by = -px(u.type === "train" ? 0.75 : u.def.ground ? 0.95 : 0.85);
+    ctx.fillStyle = dark; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx, by, res === "PS" ? 15 : 12, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(res === "PS" ? "P+S" : res, bx, by + 1);
     ctx.restore();
   }
 
@@ -775,24 +858,27 @@
           const bad = z.disabled > 0;
           // a zona esmaece conforme a barra enche (até 25% de opacidade em 100%). O TAMANHO nunca muda:
           // o desenho é sempre a área real de resgate, então Olivia não "sai e entra" da zona por encolhimento visual
-          const fade = 1 - 0.75 * z.p;
+          const fade = 1 - 0.5 * z.p;
+          const lt = Sim.timeLeft(u), danger = !bad && u.clockDelay <= 0 && !u.held && lt < Sim.CFG.dangerSec;
+          const pulse = 0.5 + 0.5 * Math.sin(game.tick / 5);
           ctx.save(); ctx.globalAlpha = bad ? 1 : fade;
           shapePath(z, c);
           const inside = !bad && game.player.stun <= 0 && Sim.inZone(z, c, game.player.x, game.player.y);
-          ctx.fillStyle = bad ? "rgba(90,90,90,.28)" : inside ? "rgba(255,176,0," + (0.3 + z.p * 0.35) + ")" : "rgba(47,143,157," + (0.16 + z.p * 0.3) + ")";
-          ctx.fill("evenodd");
-          ctx.setLineDash([10, 7]); ctx.lineWidth = 3;
-          ctx.strokeStyle = bad ? COLORS.zoneBad : inside ? "#ffb000" : COLORS.zone; ctx.lineWidth = inside ? 5 : 3; ctx.stroke(); ctx.setLineDash([]);
-          if (inside) { ctx.fillStyle = "#8a5a00"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.fillText("RESGATANDO " + Math.round(z.p * 100) + "%", px(u.x), px(u.y) + 44); }
+          // UMA tonalidade só por situação (preenchimento e contorno na mesma cor): azul-petróleo = normal,
+          // âmbar = Olivia dentro, vermelho pulsante = alerta (tempo acabando), cinza = zona desativada
+          const rgb = bad ? "110,110,110" : inside ? "224,132,0" : danger ? "224,16,48" : "0,104,128";
+          const pa = danger ? 0.5 + 0.5 * pulse : 1;
+          ctx.fillStyle = `rgba(${rgb},${(bad ? 0.3 : 0.3 + z.p * 0.2) * (danger ? 0.7 + 0.5 * pulse : 1)})`; ctx.fill("evenodd");
+          ctx.lineJoin = "round"; ctx.setLineDash(bad ? [6, 8] : []); ctx.lineWidth = danger ? 5 + 4 * pulse : inside ? 6 : 4.5;
+          ctx.strokeStyle = `rgba(${rgb},${danger ? 0.65 + 0.35 * pa : 1})`; ctx.stroke(); ctx.setLineDash([]);
+          if (inside) { ctx.fillStyle = "#6a3c00"; ctx.font = "bold 13px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.strokeText("RESGATANDO " + Math.round(z.p * 100) + "%", px(u.x), px(u.y) + 44); ctx.fillText("RESGATANDO " + Math.round(z.p * 100) + "%", px(u.x), px(u.y) + 44); }
           ctx.restore();
         }
         const left = Sim.timeLeft(u), clockOn = u.clockDelay <= 0;
-        if (clockOn && !u.held && left < Sim.CFG.dangerSec) { // aviso: a janela vai fechar e a unidade será perdida
+        if (clockOn && !u.held && left < Sim.CFG.dangerSec) { // contagem do alerta (o anel vermelho está na zona de resgate)
           const pulse = 0.5 + 0.5 * Math.sin(game.tick / 5);
-          ctx.save(); ctx.strokeStyle = `rgba(230,30,30,${0.4 + 0.6 * pulse})`; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.arc(px(u.x), px(u.y), px(1.3 + pulse * 0.25), 0, 7); ctx.stroke();
-          ctx.fillStyle = "#c11"; ctx.font = "bold 16px system-ui"; ctx.textAlign = "center";
-          ctx.fillText(`${Math.ceil(left)} s`, px(u.x), px(u.y) - px(2.35)); ctx.restore();
+          ctx.save(); ctx.font = "bold 20px system-ui"; ctx.textAlign = "center"; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.fillStyle = `rgb(${190 + 40 * pulse},15,30)`;
+          ctx.strokeText(`${Math.ceil(left)} s`, px(u.x), px(u.y) - px(2.35)); ctx.fillText(`${Math.ceil(left)} s`, px(u.x), px(u.y) - px(2.35)); ctx.restore();
         }
         drawUnitIcon(u, 1);
         drawUnitBar(u, left, clockOn);
@@ -834,6 +920,37 @@
     const e = extras.find((x) => x.id === a.id);
     return e ? { x: e.x, y: e.y } : null;
   }
+  // Corpo dos supressores: cada tipo tem silhueta própria. Cerco = garra que prende; Emboscada = caça furtivo com olho;
+  // Apoio = escudeiro com cruz. Cinza claro = protegido por um Apoio próximo. Mesma caixa de dano (~0,85 x 0,45 u).
+  function drawSuppBody(s, col) {
+    const t = performance.now() / 1000, shield = s.shielded;
+    ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 3; ctx.lineJoin = "round";
+    const hull = shield ? "#9aa0aa" : "#3d4048";
+    if (s.kind === "cerco") {
+      const open = 0.5 + 0.5 * Math.sin(t * 3 + s.bob); // garras abrem e fecham
+      ctx.fillStyle = hull; ctx.strokeStyle = COLORS.ink;
+      for (const d of [-1, 1]) { // duas garras articuladas sob o casco
+        ctx.beginPath(); ctx.moveTo(d * px(0.3), px(0.2)); ctx.lineTo(d * px(0.62 + 0.12 * open), px(0.5)); ctx.lineTo(d * px(0.38 + 0.1 * open), px(0.72)); ctx.lineTo(d * px(0.3), px(0.55)); ctx.lineTo(d * px(0.18), px(0.3)); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(-px(0.9), 0); ctx.lineTo(-px(0.5), -px(0.42)); ctx.lineTo(px(0.5), -px(0.42)); ctx.lineTo(px(0.9), 0); ctx.lineTo(px(0.5), px(0.38)); ctx.lineTo(-px(0.5), px(0.38)); ctx.closePath(); ctx.fill(); ctx.stroke(); // casco hexagonal
+      ctx.fillStyle = col; for (let i = -2; i <= 2; i++) ctx.fillRect(i * px(0.28) - px(0.08), -px(0.3), px(0.16), px(0.1)); // placas vermelhas
+      ctx.fillStyle = "#ffe0a0"; ctx.beginPath(); ctx.arc(0, px(0.06), px(0.14), 0, 7); ctx.fill(); ctx.stroke(); // olho/farol
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, px(0.06), px(0.06), 0, 7); ctx.fill();
+    } else if (s.kind === "emboscada") {
+      const pulse = 0.6 + 0.4 * Math.sin(t * 4 + s.bob);
+      ctx.fillStyle = shield ? "#a79bb8" : "#2a1740"; // asa-delta furtiva com espinhos
+      ctx.beginPath(); ctx.moveTo(px(0.95), 0); ctx.lineTo(px(0.2), -px(0.18)); ctx.lineTo(-px(0.55), -px(0.55)); ctx.lineTo(-px(0.4), -px(0.1)); ctx.lineTo(-px(0.85), 0); ctx.lineTo(-px(0.4), px(0.1)); ctx.lineTo(-px(0.55), px(0.55)); ctx.lineTo(px(0.2), px(0.18)); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px(0.1), -px(0.22)); ctx.lineTo(-px(0.45), -px(0.45)); ctx.moveTo(px(0.1), px(0.22)); ctx.lineTo(-px(0.45), px(0.45)); ctx.stroke();
+      ctx.fillStyle = `rgba(255,70,200,${0.5 + 0.5 * pulse})`; ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 2; // olho que brilha
+      ctx.beginPath(); ctx.ellipse(px(0.28), 0, px(0.26), px(0.09), 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px(0.32), 0, px(0.04), 0, 7); ctx.fill();
+    } else { // apoio
+      ctx.fillStyle = shield ? "#9aa0aa" : "#5a4a24";
+      ctx.beginPath(); ctx.ellipse(0, 0, px(0.85), px(0.45), 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; ctx.fillRect(-px(0.28), -px(0.09), px(0.56), px(0.18)); ctx.fillRect(-px(0.09), -px(0.28), px(0.18), px(0.56)); // cruz
+    }
+    ctx.lineJoin = "miter";
+  }
   function drawSupps() {
     for (const s of game.supps) {
       const van = s.state === "vanishing" ? Math.min(1, s.vanishT / Sim.CFG.vanishSec) : 0;
@@ -848,9 +965,8 @@
       ctx.stroke(); ctx.restore();
       // corpo
       ctx.save(); ctx.translate(x, y); if (van) ctx.scale(1 + van * 0.5, 1 + van * 0.5);
-      ctx.fillStyle = s.shielded ? "#8a8f98" : "#4a4f58"; ctx.strokeStyle = COLORS.ink; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 0, px(0.85), px(0.45), 0, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = col; ctx.fillRect(-px(0.2), -px(0.15), px(0.4), px(0.3));
+      drawSuppBody(s, col);
+      if (s.firing > 0) { ctx.save(); ctx.fillStyle = `rgba(255,230,140,${s.firing / 0.3})`; ctx.beginPath(); ctx.arc(-px(0.9), 0, px(0.3 + (0.3 - s.firing)), 0, 7); ctx.fill(); ctx.restore(); }
       // cabo (ponto fraco)
       if (s.cable > 0) {
         ctx.strokeStyle = "#222"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, px(0.4)); ctx.lineTo(0, px(1.1)); ctx.stroke();
@@ -869,8 +985,9 @@
         ctx.strokeStyle = col; ringStyle("apoio"); ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, 0, px(1.1), 0, 7); ctx.stroke(); ctx.setLineDash([]);
       }
-      ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
-      ctx.fillText(s.kind === "cerco" ? "CERCO" : s.kind === "emboscada" ? "EMBOSCADA" : "APOIO", 0, -px(1.6));
+      { const lbl = s.kind === "cerco" ? "CERCO" : s.kind === "emboscada" ? "EMBOSCADA" : "APOIO";
+        ctx.font = "bold 14px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(20,14,8,.9)"; ctx.lineJoin = "round";
+        ctx.strokeText(lbl, 0, -px(1.6)); ctx.fillStyle = "#fff"; ctx.fillText(lbl, 0, -px(1.6)); ctx.lineJoin = "miter"; }
       ctx.restore();
       ctx.restore();
     }
@@ -927,11 +1044,10 @@
       if (p.gear.Mira.id === "cortador") { // lâmina serrilhada brilhante no nariz
         ctx.fillStyle = v.color; ctx.strokeStyle = v.dark; ctx.lineWidth = 2; ctx.shadowColor = v.color; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.moveTo(px(0.8), -px(0.28)); ctx.lineTo(px(1.5), -px(0.12)); ctx.lineTo(px(1.15), -px(0.04)); ctx.lineTo(px(1.5), px(0.08)); ctx.lineTo(px(1.1), px(0.14)); ctx.lineTo(px(1.45), px(0.3)); ctx.lineTo(px(0.8), px(0.2)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
-      } else { // Ótica: cano longo com luneta e laser pontilhado à frente
+      } else { // Ótica: cano longo com luneta (sem linha de mira)
         ctx.fillStyle = v.dark; ctx.fillRect(px(0.8), -px(0.06), px(0.9), px(0.12));
         ctx.fillStyle = v.color; ctx.strokeStyle = v.dark; ctx.lineWidth = 2; ctx.fillRect(px(0.95), -px(0.26), px(0.5), px(0.16)); ctx.strokeRect(px(0.95), -px(0.26), px(0.5), px(0.16));
         ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px(1.45), -px(0.18), px(0.07), 0, 7); ctx.fill();
-        ctx.strokeStyle = "rgba(165,107,255,.55)"; ctx.lineWidth = 2; ctx.setLineDash([4, 10]); ctx.beginPath(); ctx.moveTo(px(1.7), 0); ctx.lineTo(px(7), 0); ctx.stroke(); ctx.setLineDash([]);
       }
     }
     ctx.restore();
@@ -1031,6 +1147,8 @@
       const pulse = 0.5 + 0.5 * Math.sin(game.tick / 3);
       const toP = Math.atan2(game.player.y - pos.y, game.player.x - pos.x);
       if (d.state === "warn") {
+        { const t = performance.now() / 1000; ctx.save(); ctx.strokeStyle = `rgba(190,200,215,${0.65 + 0.25 * Math.sin(t * 12)})`; ctx.lineWidth = 3.5; ctx.setLineDash([6, 5]); // blindagem: sem dano enquanto telegrafa
+          ctx.beginPath(); ctx.arc(px(pos.x), px(pos.y), px(0.95), 0, 7); ctx.stroke(); ctx.restore(); }
         const ax = d.locked ? d.dx : Math.cos(toP), ay = d.locked ? d.dy : Math.sin(toP);
         ctx.save(); ctx.strokeStyle = d.locked ? `rgba(255,40,60,${0.55 + 0.45 * pulse})` : "rgba(255,160,60,.45)";
         ctx.lineWidth = d.locked ? 4 : 2; ctx.setLineDash(d.locked ? [] : [8, 8]);
@@ -1129,40 +1247,46 @@
     });
     ctx.restore();
   }
-  // Oficina de Campo: aviso "chegando" e, depois, cartão grande com ícone; o jogo não pausa
+  // Oficina de Campo: aviso "chegando" e, depois, cartão grande com ícone; o jogo não pausa.
+  // O cartão é desenhado em coordenadas locais e ampliado (WS_SCALE) para ser legível no celular; no toque ele fica
+  // no meio do campo, liberando a faixa de baixo para os botões EQUIPAR / DEVOLVER.
   function drawWorkshop() {
     const ws = game.workshop;
     if (!ws) return;
-    const v = GEAR_VIS[ws.item.id], t = performance.now() / 1000;
+    const v = GEAR_VIS[ws.item.id], t = performance.now() / 1000, f = touch.on ? 1.65 : 1.3;
     ctx.save();
     if (ws.wait > 0) { // aviso: contagem antes de abrir (sem escolha ainda)
-      const w = 360, h = 56, x = FW / 2 - w / 2, y = FH - 150;
-      ctx.fillStyle = "rgba(255,248,230,.94)"; ctx.fillRect(x, y, w, h); ctx.strokeStyle = v.color; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
-      gearIcon(ws.item.id, x + 32, y + h / 2, 18 + 2 * Math.sin(t * 6));
-      ctx.textAlign = "left"; ctx.fillStyle = COLORS.ink; ctx.font = "bold 15px system-ui"; ctx.fillText(`Oficina de Campo chegando…`, x + 62, y + 24);
-      ctx.font = "13px system-ui"; ctx.fillText(`${ws.carrier} traz um item · abre em ${Math.ceil(ws.wait)} s`, x + 62, y + 44);
-      ctx.fillStyle = v.color; ctx.fillRect(x, y + h - 5, w * (1 - ws.wait / Sim.CFG.workshopDelay), 5);
+      const w = 360, h = 56, x = FW / 2 - (w * f) / 2, y = touch.on ? FH * 0.5 - (h * f) / 2 : FH - 150 - 20 * f;
+      ctx.translate(x, y); ctx.scale(f, f);
+      ctx.fillStyle = "rgba(255,248,230,.94)"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = v.color; ctx.lineWidth = 3; ctx.strokeRect(0, 0, w, h);
+      gearIcon(ws.item.id, 32, h / 2, 18 + 2 * Math.sin(t * 6));
+      ctx.textAlign = "left"; ctx.fillStyle = COLORS.ink; ctx.font = "bold 15px system-ui"; ctx.fillText(`Oficina de Campo chegando…`, 62, 24);
+      ctx.font = "13px system-ui"; ctx.fillText(`${ws.carrier} traz um item · abre em ${Math.ceil(ws.wait)} s`, 62, 44);
+      ctx.fillStyle = v.color; ctx.fillRect(0, h - 5, w * (1 - ws.wait / Sim.CFG.workshopDelay), 5);
       ctx.restore(); return;
     }
-    const w = 600, h = 132, x = FW / 2 - w / 2, y = FH - 218;
-    ctx.fillStyle = "rgba(255,248,230,.97)"; ctx.fillRect(x, y, w, h);
-    ctx.shadowColor = v.color; ctx.shadowBlur = 14 + 6 * Math.sin(t * 5); ctx.strokeStyle = v.color; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h); ctx.shadowBlur = 0;
-    ctx.fillStyle = v.color; ctx.fillRect(x, y, 128, h); // painel colorido com o ícone grande
-    gearIcon(ws.item.id, x + 64, y + 58, 40 + 2 * Math.sin(t * 5)); // o disco do ícone fica da cor do painel: usa contorno escuro
-    ctx.fillStyle = "#fff"; ctx.font = "bold 13px system-ui"; ctx.textAlign = "center"; ctx.fillText(v.name, x + 64, y + h - 12);
-    ctx.textAlign = "left"; ctx.fillStyle = COLORS.ink; ctx.font = "bold 16px system-ui";
-    ctx.fillText(`OFICINA DE CAMPO · ${ws.carrier} traz:`, x + 144, y + 24);
-    ctx.font = "bold 20px system-ui"; ctx.fillStyle = v.dark; ctx.fillText(`${ws.item.label} (${ws.item.slot})`, x + 144, y + 50);
-    ctx.font = "14px system-ui"; ctx.fillStyle = "#2b6a3a"; ctx.fillText(`+ ${ws.item.strong}`, x + 144, y + 72);
-    ctx.fillStyle = "#a5391f"; ctx.fillText(`− ${ws.item.weak}`, x + 144, y + 92);
+    const w = 600, h = 140, x = FW / 2 - (w * f) / 2, y = touch.on ? FH * 0.5 - (h * f) / 2 : FH - h * f - 60;
+    ctx.translate(x, y); ctx.scale(f, f);
+    ctx.fillStyle = "rgba(255,248,230,.98)"; ctx.fillRect(0, 0, w, h);
+    ctx.shadowColor = v.color; ctx.shadowBlur = 14 + 6 * Math.sin(t * 5); ctx.strokeStyle = v.color; ctx.lineWidth = 4; ctx.strokeRect(0, 0, w, h); ctx.shadowBlur = 0;
+    ctx.fillStyle = v.color; ctx.fillRect(0, 0, 128, h); // painel colorido com o ícone grande
+    gearIcon(ws.item.id, 64, 60, 42 + 2 * Math.sin(t * 5));
+    ctx.fillStyle = "#fff"; ctx.font = "bold 14px system-ui"; ctx.textAlign = "center"; ctx.fillText(v.name, 64, h - 14);
+    ctx.textAlign = "left"; ctx.fillStyle = COLORS.ink; ctx.font = "bold 14px system-ui";
+    ctx.fillText(`OFICINA DE CAMPO · ${ws.carrier} traz:`, 144, 24);
+    ctx.font = "bold 21px system-ui"; ctx.fillStyle = v.dark; ctx.fillText(`${ws.item.label} (${ws.item.slot})`, 144, 52);
+    ctx.font = "bold 15px system-ui"; ctx.fillStyle = "#2b6a3a"; ctx.fillText(`+ ${ws.item.strong}`, 144, 76);
+    ctx.fillStyle = "#a5391f"; ctx.fillText(`− ${ws.item.weak}`, 144, 98);
     ctx.fillStyle = COLORS.ink; ctx.font = "bold 14px system-ui";
-    ctx.fillText(`[E] Equipar     [F] Devolver (+${Sim.CFG.workshopReturnBonus} de Nota)     sem escolha: Equipar`, x + 144, y + 116);
-    ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(x, y + h - 6, w, 6);
-    ctx.fillStyle = v.color; ctx.fillRect(x, y + h - 6, w * Math.max(0, ws.left) / Sim.CFG.workshopSec, 6);
+    ctx.fillText(touch.on ? `Toque EQUIPAR ou DEVOLVER (+${Sim.CFG.workshopReturnBonus} de Nota) · sem escolha: Equipar` : `[E] Equipar   [F] Devolver (+${Sim.CFG.workshopReturnBonus} de Nota)   sem escolha: Equipar`, 144, 124);
+    ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(0, h - 6, w, 6);
+    ctx.fillStyle = v.color; ctx.fillRect(0, h - 6, w * Math.max(0, ws.left) / Sim.CFG.workshopSec, 6);
     ctx.restore();
   }
   function drawHUD() {
     const p = game.player, seg = Sim.segmentAt(game.tick);
+    const hk = touch.on ? 1.8 : 1, hc = touch.on ? 1.7 : 1; // HUD maior no celular: cantos e centro crescem a partir da própria borda
+    ctx.save(); ctx.scale(hk, hk);
     ctx.font = "bold 14px system-ui"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,248,230,.8)"; ctx.fillRect(8, 8, 235, 78);
     pip(16, 16, p.armor, Sim.CFG.armorMax, p.armor <= 1 ? "#d9452f" : "#3a9a4a", "Resistência");
@@ -1170,6 +1294,8 @@
     ctx.font = "11px system-ui"; ctx.fillStyle = "rgba(20,14,8,.75)"; // descrição logo abaixo da Ordem
     ctx.fillText(`Limpa balas e fere ${Sim.CFG.orderDamage} (raio ${Sim.CFG.orderRadius} u)`, 16, 72);
     ctx.font = "bold 14px system-ui";
+    drawGear(p); ctx.restore(); // equipamento fica sob o bloco de Resistência/Ordens, na mesma escala
+    ctx.save(); ctx.translate(FW / 2, 0); ctx.scale(hc, hc); ctx.translate(-FW / 2, 0);
     // φ e scroll
     const phi = Sim.phi(game);
     ctx.fillStyle = "rgba(255,248,230,.8)"; ctx.fillRect(FW / 2 - 170, 8, 340, 76);
@@ -1190,17 +1316,19 @@
     ctx.fillText(`Comboio φ ${(phi * 100) | 0}%  |  scroll ${Sim.scrollSpeed(game).toFixed(1)} u/s  |  dificuldade ×${Sim.intensity(game).toFixed(2)}`, FW / 2, 60);
     ctx.fillStyle = game.lostW > 0 ? "#b01818" : "#2b6a3a"; ctx.font = "bold 13px system-ui";
     ctx.fillText(game.lostW > 0 ? `✕ ${game.tele.lost} perdida(s): ${game.lostList.join(", ")} | teto de φ ${Math.round((1 - game.lostW / game.totalW) * 100)}%` : "Nenhuma perda", FW / 2, 78);
-    // toasts
+    ctx.restore();
+    // toasts (abaixo do bloco central no celular)
+    ctx.save(); if (touch.on) { ctx.translate(FW, 0); ctx.scale(hc, hc); ctx.translate(-FW, 0); }
+    const toastY = touch.on ? 86 : 0;
     ctx.textAlign = "right"; ctx.font = "bold 14px system-ui";
     toasts.forEach((t, i) => {
       ctx.globalAlpha = Math.min(1, t.t);
       ctx.fillStyle = "rgba(255,248,230,.85)"; const w = ctx.measureText(t.text).width + 16;
-      ctx.fillRect(FW - 8 - w, 8 + i * 26, w, 22);
+      ctx.fillRect(FW - 8 - w, 8 + i * 26 + toastY, w, 22);
       ctx.fillStyle = /perdid|derrubado|destru/.test(t.text) ? "#b21c1c" : COLORS.ink;
-      ctx.fillText(t.text, FW - 16, 24 + i * 26);
+      ctx.fillText(t.text, FW - 16, 24 + i * 26 + toastY);
     });
-    ctx.globalAlpha = 1;
-    drawGear(p);
+    ctx.globalAlpha = 1; ctx.restore();
     drawWorkshop();
     if (banner) {
       ctx.globalAlpha = Math.min(1, banner.t);
@@ -1259,7 +1387,9 @@
     drawSky(t, scroll);
     drawFleet(t); // sem recorte: o tráfego aéreo e os dirigíveis de cenário continuam pela zona morta
     drawGround(t, scroll);
+    TXT = touch.on ? 2 : 1;
     inField(() => { drawZones(); drawSupps(); drawActors(); drawLostMarks(); });
+    TXT = 1;
     ctx.restore();
     drawDeadZone();
     inField(() => {

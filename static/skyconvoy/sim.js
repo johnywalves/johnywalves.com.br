@@ -27,6 +27,7 @@
     rampEnd: 0.9, // intensidade no fim da fase (sobe de forma contínua)
     rho: 0.35, // recuo fora da zona
     delayPerHit: 0.05, // s: atraso do anel por acerto no ponto fraco
+    escortLossW: 1, // peso (mesma unidade de w) que sai de reunitedW quando a Emboscada derruba um dirigível de escolta; reduz a completude/φ (proposto)
     airSpeed: 1.4, // u/s: aeronave grande cruza a tela da esquerda para a direita, sempre nessa velocidade
     unitBase: 0.6, // u/s somados à velocidade de deriva: a unidade entra, é apoiada e sai SEMPRE na mesma velocidade
     vanishSec: 0.45, // inimigo some logo após cumprir o efeito
@@ -72,10 +73,12 @@
     diverFromWave: 2, // mergulhador aparece a partir da Onda 2
     diverMax: 3, // mergulhadores simultâneos em I=1 (proposto)
     diverEvery: 4.5, // s entre mergulhadores em I=1
-    diverWarn: 1.4, // s de telégrafo antes do mergulho
-    diverLock: 0.55, // s em que a mira fica TRAVADA (linha fixa) e dá para desviar
-    diverSpeed: 18, // u/s no mergulho (era 10: o torpedo ficava lento demais)
-    diverHp: 2,
+    diverWarn: 1.2, // s de telégrafo antes do mergulho (blindado: não toma dano nessa fase)
+    diverLock: 0.35, // s em que a mira fica TRAVADA (linha fixa); janela curta para desviar
+    diverLead: 0.8, // fração da antecipação: a mira trava onde Olivia estará (posição + velocidade × tempo de voo), não onde está
+    diverDives: 3, // mergulhos por mergulhador: se errar, sai, volta pela direita e mira de novo
+    diverSpeed: 22, // u/s no mergulho (era 10: o torpedo ficava lento demais)
+    diverHp: 5, // era 2: mergulhador mais resistente (proposto)
     linerFromWave: 3, // atirador de linha aparece a partir da Onda 3
     linerMax: 1, // atiradores de linha simultâneos em I=1 (até 2 com intensidade alta)
     linerEvery: 9, // s entre entradas em I=1
@@ -88,6 +91,11 @@
     linerRest: 1.6, // s de pausa entre rajadas
     linerLife: 16, // s em cena
     linerTrack: 4.5, // u/s de ajuste vertical durante a mira
+    suppFire: 3.6, // s entre tiros defensivos de Cerco e Emboscada (proposto)
+    suppRange: 7, // u: atiram em Olivia quando ela chega perto (ou logo depois de levarem tiro)
+    suppAlertSec: 3, // s de reação depois de serem atingidos: atiram mesmo de longe
+    ambushChain: 2, // vezes que a Emboscada arma um NOVO anel em outro dirigível depois de fechar o anterior
+    ambushRearm: 2.5, // s até o novo anel começar a fechar
     raiderMax: 3, // caças simultâneos em I=1 (proposto)
     raiderEvery: 1.5, // s entre entradas de caças em I=1 (proposto)
     raiderFan: 2, // balas por rajada (leque)
@@ -148,7 +156,7 @@
       cap: (I) => Math.max(1, Math.round(CFG.diverMax * I)), every: (I) => Math.round(60 * CFG.diverEvery / I),
       make(g) {
         const x = W - 2 - g.rng() * 5, y = 1.2 + g.rng() * 3;
-        return { pos: { x, y }, vel: { vx: 0, vy: 0 }, ai: { state: "warn", t: 0, y0: y, locked: false, dx: 0, dy: 0 } };
+        return { pos: { x, y }, vel: { vx: 0, vy: 0 }, ai: { state: "warn", t: 0, y0: y, hoverX: x, dives: 0, locked: false, dx: 0, dy: 0 } };
       },
       onSpawn(g) { g.events.push({ type: "diveWarn" }); },
     },
@@ -362,6 +370,8 @@
     return out;
   }
   // Dano com feedback: o hp cai e o inimigo "pisca" (resistência visível: 1 tiro não basta)
+  // Mergulhador blindado enquanto telegrafa (warn): só leva dano mergulhando
+  function isArmored(g, id) { return g.world.has(id, "diver") && g.world.get(id, "diver").state === "warn"; }
   function hurt(h, dmg) { h.hp -= dmg; h.flash = 0.12; }
 
   function spawnUnit(g, p) {
@@ -443,7 +453,7 @@
     p.orderRegen.push(CFG.orderRegenSec);
     const R = CFG.orderRadius, near = (o) => Math.hypot(o.x - p.x, o.y - p.y) <= R;
     g.world.each(["bullet", "pos"], (id, b, pos) => { if (near(pos)) g.world.kill(id); });
-    g.world.each(["enemy", "hp", "pos"], (id, e, h, pos) => { if (near(pos)) hurt(h, CFG.orderDamage); });
+    g.world.each(["enemy", "hp", "pos"], (id, e, h, pos) => { if (near(pos) && !isArmored(g, id)) hurt(h, CFG.orderDamage); });
     g.supps.forEach((s) => { if (s.def.Ta > 0 && near(s)) s.q = clamp(s.q - CFG.orderRingDelay, 0, 1); });
     g.events.push({ type: "order", x: p.x, y: p.y, r: R });
   }
@@ -509,7 +519,7 @@
         if (s.state !== "active") continue;
         const eq = gearFx(g.player); // Cortador de Cabos: ponto fraco maior e cabo cai mais rápido
         if (s.cable > 0 && Math.hypot(pos.x - s.x, pos.y - (s.y + 1.1)) < eq.cableRadius) {
-          g.world.kill(id);
+          g.world.kill(id); s.alert = CFG.suppAlertSec;
           if (!s.shielded) {
             s.cable = Math.max(0, s.cable - eq.cableDmg); s.hits++;
             if (s.cable === 0) { s.q = clamp(s.q - CFG.cableCut, 0, 1); g.events.push({ type: "cableCut", s }); }
@@ -518,7 +528,7 @@
           return;
         }
         if (Math.hypot(pos.x - s.x, pos.y - s.y) < 0.95) {
-          g.world.kill(id);
+          g.world.kill(id); s.alert = CFG.suppAlertSec;
           if (!s.shielded) s.hp--;
           g.events.push({ type: "hit", x: pos.x, y: pos.y, shield: s.shielded });
           return;
@@ -534,6 +544,7 @@
         if (!g.world.isAlive(sid) || sh.hit.includes(eid)) return; // um tiro acerta cada inimigo uma vez
         if (Math.abs(sp.x - ep.x) < body.rx && Math.abs(sp.y - ep.y) < body.ry) {
           if (sh.pierce > 0) { sh.pierce--; sh.hit.push(eid); } else g.world.kill(sid); // Ótica: atravessa o 1º inimigo
+          if (isArmored(g, eid)) { g.events.push({ type: "hit", x: sp.x, y: sp.y, shield: true }); return; }
           hurt(h, sh.dmg);
           g.events.push({ type: "hit", x: sp.x, y: sp.y });
         }
@@ -590,24 +601,40 @@
     });
   }
 
-  // Mergulhador: rondando, mira acompanha, TRAVA e investe em linha reta (a velocidade vive em `vel`)
+  // Mergulhador: entra BLINDADO (não toma dano enquanto telegrafa; evita morrer no fogo cruzado antes de ameaçar), mira à
+  // frente de Olivia (antecipa o movimento), TRAVA e investe em linha reta. Vulnerável só no mergulho. Se errar,
+  // volta pela direita e mira de novo (até `diverDives` mergulhos).
   function diverSystem(g, c) {
-    const { p } = c;
+    const { p, inWave } = c;
+    // velocidade de Olivia (suavizada) para a antecipação da mira
+    const lp = g.lastP || { x: p.x, y: p.y };
+    g.pv = g.pv || { x: 0, y: 0 };
+    g.pv.x += ((p.x - lp.x) / DT - g.pv.x) * 0.2; g.pv.y += ((p.y - lp.y) / DT - g.pv.y) * 0.2;
+    g.lastP = { x: p.x, y: p.y };
     g.world.each(["diver", "pos", "vel", "hp"], (id, d, pos, vel, h) => {
       d.t += DT;
+      if (d.dives === undefined) d.dives = 0;
       if (d.state === "warn") {
         if (!d.locked) {
-          pos.x -= 1.6 * DT; pos.y = d.y0 + Math.sin(d.t * 4) * 0.9;
+          if (pos.x > d.hoverX) pos.x = Math.max(d.hoverX, pos.x - 5 * DT); else pos.x -= 1.6 * DT;
+          pos.y = d.y0 + Math.sin(d.t * 4) * 0.9;
           if (d.t >= CFG.diverWarn - CFG.diverLock) {
             d.locked = true;
-            const ang = Math.atan2(p.y - pos.y, p.x - pos.x);
+            const dist = Math.hypot(p.x - pos.x, p.y - pos.y), fly = (dist / CFG.diverSpeed) * CFG.diverLead;
+            const tx = clamp(p.x + g.pv.x * fly, 0.8, W - 0.8), ty = clamp(p.y + g.pv.y * fly, 0.8, H - 0.8);
+            const ang = Math.atan2(ty - pos.y, tx - pos.x);
             d.dx = Math.cos(ang); d.dy = Math.sin(ang);
           }
         }
-        if (d.t >= CFG.diverWarn) { vel.vx = d.dx * CFG.diverSpeed; vel.vy = d.dy * CFG.diverSpeed; d.state = "dive"; }
+        if (d.t >= CFG.diverWarn) { vel.vx = d.dx * CFG.diverSpeed; vel.vy = d.dy * CFG.diverSpeed; d.state = "dive"; d.dives++; }
       } else {
         if (p.invuln <= 0 && p.stun <= 0 && Math.hypot(pos.x - p.x, pos.y - p.y) < 0.75) { g.tele.diveHits++; hitPlayer(g, pos.x, pos.y); h.hp = 0; }
-        if (pos.x < -3 || pos.y > H + 2 || pos.y < -3) g.world.kill(id);
+        if (pos.x < -3 || pos.y > H + 2 || pos.y < -3 || pos.x > W + 4) {
+          if (d.dives < CFG.diverDives && inWave) { // errou: volta pela direita e mira de novo
+            d.state = "warn"; d.t = 0; d.locked = false; vel.vx = vel.vy = 0;
+            pos.x = W + 1.5; pos.y = d.y0 = 1.2 + g.rng() * 4; d.hoverX = W - 2 - g.rng() * 5;
+          } else g.world.kill(id);
+        }
       }
     });
   }
@@ -841,6 +868,15 @@
         s.y = clamp(s.y0 + Math.sin(s.bob * 0.4) * 1.6, 1.5, 12.5);
         if (s.x < 1) { s.dead = true; continue; }
       }
+      // tiro defensivo: Cerco e Emboscada se protegem de Olivia (perto, ou logo depois de levarem tiro)
+      s.alert = Math.max(0, (s.alert || 0) - DT); s.fireCd = (s.fireCd === undefined ? 1 + g.rng() : s.fireCd) - DT;
+      if (s.kind !== "apoio" && s.fireCd <= 0 && (s.alert > 0 || Math.hypot(p.x - s.x, p.y - s.y) < CFG.suppRange) && s.x < W - 1) {
+        s.fireCd = CFG.suppFire; s.firing = 0.3;
+        const base = Math.atan2(p.y - s.y, p.x - s.x), n = s.kind === "emboscada" ? 2 : 1;
+        for (let k = 0; k < n; k++) { const a = base + (k - (n - 1) / 2) * 0.22; addBullet(g, s.x, s.y, Math.cos(a) * CFG.bulletSpeed, Math.sin(a) * CFG.bulletSpeed, { atConvoy: false }); }
+      }
+      s.firing = Math.max(0, (s.firing || 0) - DT);
+      if (!s.target && s.travel) { s.travelT = (s.travelT || 0) - DT; if (s.travelT <= 0) s.travel = false; }
       s.shielded = s.kind !== "apoio" && shielders.some((a) => a !== s && Math.hypot(a.x - s.x, a.y - s.y) < 8);
       if (s.hp <= 0) {
         s.dead = true;
@@ -883,8 +919,18 @@
             } else {
               dropEscort(g, tg.i);
               g.tele.layersLost++; g.tele.escortsDown = (g.tele.escortsDown || 0) + 1;
-              g.events.push({ type: "ringClosed", s, text: "Emboscada: dirigível de escolta derrubado", escort: true });
+              const phiLoss = Math.min(g.reunitedW, CFG.escortLossW); g.reunitedW -= phiLoss; g.tele.phiLostAmbush = (g.tele.phiLostAmbush || 0) + phiLoss;
+              g.events.push({ type: "ringClosed", s, text: "Emboscada: dirigível de escolta derrubado", escort: true, phiLoss });
               g.events.push({ type: "layerLost", why: "emboscada" });
+            }
+          }
+          if (s.kind === "emboscada" && (s.chain || 0) < CFG.ambushChain) { // busca o próximo alvo e arma um NOVO anel
+            const pool = ambushTargets(g);
+            if (pool.length) {
+              s.chain = (s.chain || 0) + 1; s.aim = pool[Math.floor(g.rng() * pool.length)];
+              s.q = 0; s.hits = 0; s.travel = true; s.travelT = CFG.ambushRearm; s.hp = Math.max(s.hp, Math.ceil(s.def.hp / 2));
+              g.events.push({ type: "suppRetarget", s });
+              continue;
             }
           }
           s.state = "vanishing"; s.vanishT = 0;

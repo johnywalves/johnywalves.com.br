@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#1d1712" />
     <title>Vitorian Wars: Sky Convoy — POC da mecânica de resgate</title>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1712; color: #f3e9d6; font-family: system-ui, sans-serif; }
@@ -22,6 +25,10 @@
       button { margin-top: 12px; padding: 6px 12px; font: inherit; cursor: pointer; }
       #help { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 12px; text-align: center; max-width: min(1000px, 96vw); padding: 4px 10px; border-radius: 4px; background: rgba(20, 14, 8, 0.72); opacity: 0.9; pointer-events: none; }
       @media (pointer: coarse) { #help { display: none; } }
+      /* botão de tela cheia: só em aparelhos de toque; canto superior esquerdo, longe do pause (canto direito) */
+      #fs { display: none; position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 5; margin: 0; width: 48px; height: 48px; padding: 0; font-size: 24px; line-height: 1; border-radius: 10px; border: 2px solid rgba(255, 235, 200, 0.85); background: rgba(40, 30, 22, 0.7); color: #fff; touch-action: manipulation; }
+      @media (pointer: coarse) { #fs { display: block; } }
+      #fs[hidden] { display: none !important; }
       kbd { background: #3a2f25; border-radius: 3px; padding: 0 5px; }
     </style>
   </head>
@@ -30,6 +37,7 @@
       <canvas id="game"></canvas>
       <div id="overlay" hidden></div>
     </div>
+    <button id="fs" type="button" aria-label="Tela cheia">⛶</button>
     <div id="help">
       <kbd>WASD</kbd>/<kbd>setas</kbd> mover · <kbd>Espaço</kbd> atirar · <kbd>Q</kbd> Ordem · <kbd>E</kbd>/<kbd>F</kbd> Oficina: equipar/devolver · <kbd>H</kbd> hitboxes · <kbd>P</kbd> pausar · <kbd>R</kbd> reiniciar ·
       Fique <b>dentro da zona</b> até a barra encher; quebre os <b>anéis</b> (atire nos <b>cabos</b> amarelos para atrasar) antes que fechem.
